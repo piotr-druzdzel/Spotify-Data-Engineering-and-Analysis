@@ -1,0 +1,96 @@
+[project]
+name = "playlog"
+version = "2.0.0"
+description = "A small, reproducible pipeline that turns a personal listening history into a local analytics warehouse and a report."
+readme = "README.md"
+authors = [{ name = "Piotr Drużdżel" }]
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=2.0.1",
+    "httpx>=0.29.0",
+    "jinja2>=3.1.6",
+    "platformdirs>=4.16.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "typer>=0.29.5",
+    "tzdata>=2026.6 ; sys_platform == 'win32'",
+]
+
+[project.scripts]
+playlog = "playlog.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.11.17,<0.12.0"]
+build-backend = "uv_build"
+
+# ---------------------------------------------------------------------------
+# Project configuration that is part of the analysis itself, so it is versioned.
+# Credentials and machine-specific paths do NOT belong here: see .env.example.
+# Every key can be overridden with an environment variable, e.g. PLAYLOG_TIMEZONE.
+# ---------------------------------------------------------------------------
+[tool.playlog]
+# All "hour of day" and "weekday" statistics are computed in this timezone.
+timezone = "Europe/Warsaw"
+# A pause longer than this starts a new listening session.
+session_gap_minutes = 30
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", # pycodestyle
+    "F",      # pyflakes: unused imports, undefined names
+    "I",      # import sorting
+    "B",      # bugbear: likely bugs
+    "UP",     # modern syntax for the target Python
+    "SIM",    # simplifications
+    "C4",     # comprehensions
+    "PTH",    # pathlib instead of os.path
+    "DTZ",    # naive datetimes
+    "S",      # security (bandit)
+    "BLE",    # blind `except:`
+    "T20",    # stray print()
+    "RUF",    # ruff-specific
+]
+
+# The en dash is deliberate typography in the report ("1970–79"), not a typo for a hyphen.
+allowed-confusables = ["–"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests are made of asserts and fake credentials; expected output is clearer on one long line.
+"tests/**" = ["S101", "S105", "S106", "S603", "S607", "E501"]
+# The recovery script shells out to git and reports to the terminal, both by design.
+"scripts/**" = ["S603", "S607", "T201"]
+
+[tool.mypy]
+strict = true
+files = ["src", "scripts", "tests"]
+warn_unreachable = true
+
+# Airflow is optional and not installed here: its DAG tests are skipped without it.
+[[tool.mypy.overrides]]
+module = ["airflow.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["playlog"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]

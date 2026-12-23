@@ -1,0 +1,11 @@
+# The default rules do not know what a Spotify token looks like: run over this repository's
+# history they report nothing, although two access tokens were committed in December 2022.
+# The rule below is verified against exactly those commits.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "spotify-token"
+description = "Spotify access token (BQ...) or refresh token (AQ...)"
+regex = '''\b(?:BQ|AQ)[A-Za-z0-9_-]{80,}'''
+keywords = ["BQ", "AQ"]
