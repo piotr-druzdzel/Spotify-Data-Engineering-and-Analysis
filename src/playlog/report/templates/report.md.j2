@@ -1,0 +1,206 @@
+{# The alt text of a chart is our own sentence, so only the characters that would end it early
+   are escaped. Names that come from the data always go through the `md` filter. #}
+{% macro chart(name) %}
+{% if name in charts %}
+![{{ charts[name].alt | replace("[", "(") | replace("]", ")") }}](img/{{ name }}.svg)
+{% endif %}
+{% endmacro %}
+{% macro track_link(name, id) -%}
+[{{ name | md }}](https://open.spotify.com/track/{{ id }})
+{%- endmacro %}
+{% set has_api = overview.api_plays > 0 %}
+{% set has_export = overview.export_plays > 0 %}
+{% set gaps = period.has_gaps %}
+{# With holes in the history a play that was counted is a play that was seen. #}
+{% set seen = "seen" if gaps else "played" %}
+# Listening report
+
+**{{ period.date_from | day }} – {{ period.date_to | day }}** · {{ period.span_days | count("day") }} · times in {{ period.timezone }}
+
+| Plays | Listening time | Tracks | Artists | Days with plays | Sessions |
+|---:|---:|---:|---:|---:|---:|
+| {{ overview.plays | thousands }} | {{ overview.hours | hours }}{{ " ¹" if overview.estimated_share }} | {{ overview.tracks | thousands }} | {{ overview.artists | thousands }} | {{ overview.active_days | thousands }} | {{ session_stats.sessions | thousands }} |
+
+{% if overview.estimated_share %}
+¹ {{ "Estimated" if overview.estimated_share > 0.99 else "Partly estimated" }}: see [How far to trust these numbers](#how-far-to-trust-these-numbers).
+
+{% endif %}
+{% if gaps %}
+- These are the plays the pipeline saw. It could vouch for {{ coverage.observed_share | share }} of the period, so every count in this report is a lower bound.
+- The busiest day {{ seen }} was {{ records.busiest_day | day }}: {{ records.busiest_day_plays | count("play") }}, {{ records.busiest_day_hours | hours }}.
+{% else %}
+- A day with music has {{ (overview.plays / overview.active_days) | round | int | count("play") }} on average. The busiest was {{ records.busiest_day | day }}: {{ records.busiest_day_plays | count("play") }}, {{ records.busiest_day_hours | hours }}.
+{% endif %}
+{% if concentration.tracks_seen_once_share is not none %}
+- {{ concentration.tracks_seen_once_share | share }} of the {{ concentration.tracks | count("track") }} were {{ seen }} exactly once, and none more than {{ concentration.most_plays_of_one_track | count("time") }}.{% if gaps %} The true share of one-off tracks is lower: the more of a history is observed, the more one-offs turn out to be repeats.{% endif %}
+
+{% endif %}
+{% if not gaps %}
+- {{ records.weekend_share | share }} of plays fall on a weekend, which makes up {{ records.weekend_day_share | share }} of the days in this period.
+{% endif %}
+
+## When
+
+{{ chart("listening-clock") }}
+{{ chart("timeline") }}
+{% if gaps %}
+> **Mind the gaps.** The API only remembers the last 50 plays, so anything older than that at the moment of a fetch is gone for good. The strip under the columns shows which {{ period.grain }}s were observed.
+{% if clock.week_observed_share is not none and clock.weekend_observed_share is not none %}
+>
+> The gaps are not spread evenly: the pipeline observed {{ clock.week_observed_share | share }} of the working week and {{ clock.weekend_observed_share | share }} of the weekends.{% if clock.has_unobserved_slots %} A hollow cell in the heatmap is an hour that was hardly ever observed, not a quiet one.{% endif %} This data cannot say whether weekends are quieter than weekdays, or mornings than evenings.
+{% endif %}
+
+{% endif %}
+## Who
+
+{{ chart("top-artists") }}
+<details>
+<summary>The same data as a table</summary>
+
+| # | Artist | Listening time | Plays | Tracks |
+|---:|:---|---:|---:|---:|
+{% for row in top_artists %}
+| {{ loop.index }} | {% if row.artist_id %}[{{ row.artist_name | md }}](https://open.spotify.com/artist/{{ row.artist_id }}){% else %}{{ row.artist_name | md }}{% endif %} | {{ row.hours | hours }} | {{ row.plays | thousands }} | {{ row.tracks | thousands }} |
+{% endfor %}
+
+</details>
+
+{% if concentration.artists_seen_once_share is not none %}
+{{ concentration.artists_seen_once_share | share }} of the {{ concentration.artists | count("artist") }} were {{ seen }} exactly once.
+
+{% endif %}
+### Most played tracks
+
+| # | Track | Artist | Plays |
+|---:|:---|:---|---:|
+{% for row in top_tracks %}
+| {{ loop.index }} | {{ track_link(row.track_name, row.track_id) }} | {{ row.artist_name | md }} | {{ row.plays }} |
+{% endfor %}
+
+{% if records.replay_plays and records.replay_plays > 1 %}
+Most replayed in a single day: {{ track_link(records.replay_track, records.replay_track_id) }} by {{ records.replay_artist | md }}, {{ records.replay_plays | count("time") }} on {{ records.replay_day | day }}.
+
+{% endif %}
+{% set dates_incomplete = era.known_share is none or era.known_share < 0.995 %}
+{% if "release-decades" in charts or "popularity" in charts or dates_incomplete %}
+## What
+
+{% endif %}
+{% if "release-decades" in charts %}
+{{ chart("release-decades") }}
+{{ era.before_1990_share | share }} of plays are of music released before 1990. The decade is the release date of the album as Spotify lists it{% if era.compilation_share or era.remaster_share %}: {{ era.compilation_share | share }} of plays come from compilations and {{ era.remaster_share | share }} carry "remaster" in the title, so the chart leans a little newer than the recordings really are{% endif %}.
+
+{% endif %}
+{% if dates_incomplete %}
+The release date is known for {{ (era.known_share or 0) | share }} of plays. `playlog enrich` asks Spotify for the rest, as far as it still knows the tracks.
+
+{% endif %}
+{% if "popularity" in charts %}
+{{ chart("popularity") }}
+{{ popularity_stats.deep_cut_share | share }} of plays are deep cuts (a score below 30) and {{ popularity_stats.hit_share | share }} are hits (70 or more). The score is the last one the API reported for each track{% if popularity_stats.known_share < 0.995 %}, which exists for {{ popularity_stats.known_share | share }} of plays{% endif %}. Spotify has announced that the field will go; the scores collected until then are kept.
+
+{% endif %}
+## How
+
+{% if "context" in charts %}
+{{ chart("context") }}
+{% endif %}
+{% if "sessions" in charts %}
+{{ chart("sessions") }}
+The longest of them started on {{ session_stats.longest_started_at.date() | day }} at {{ session_stats.longest_started_at.strftime("%H:%M") }}: {{ session_stats.longest_minutes | minutes }} of music in {{ session_stats.longest_plays | count("play") }}. A session holds {{ session_stats.average_plays | round | int | count("play") }} on average.
+
+{% endif %}
+{% if session_stats.cut_off_sessions %}
+{{ session_stats.cut_off_sessions | count("session") }} out of {{ session_stats.sessions | thousands }} {{ "runs" if session_stats.cut_off_sessions == 1 else "run" }} into a stretch the pipeline did not observe. Where they really began or ended is unknown, so they are left out of the chart instead of being shown as shorter than they were.
+
+{% endif %}
+{% if has_export and behaviour.streams %}
+The privacy export also records how each stream ended:
+
+- {{ behaviour.skipped_early_share | share }} of the {{ behaviour.streams | count("stream") }} were abandoned within 30 seconds and do not count as plays.
+{% if behaviour.shuffle_share is not none %}
+- {{ behaviour.shuffle_share | share }} were played on shuffle{% if behaviour.offline_share is not none %}, {{ behaviour.offline_share | share }} offline{% endif %}.
+{% endif %}
+
+{% endif %}
+{% if "years" in charts %}
+## Over the years
+
+{{ chart("years") }}
+| Year | Plays | Listening time | Tracks | Artists | Most played artist |
+|:---|---:|---:|---:|---:|:---|
+{% for row in years %}
+| {{ row.year }} | {{ row.plays | thousands }} | {{ row.hours | hours }} | {{ row.tracks | thousands }} | {{ row.artists | thousands }} | {% if row.top_artist %}{{ row.top_artist | md }} ({{ row.top_artist_plays | thousands }}){% else %}–{% endif %} |
+{% endfor %}
+
+{% endif %}
+{% if top_items_tables %}
+## Spotify's own ranking
+
+Spotify computes these rankings itself and gives no play counts. Latest snapshot: {{ (top_items | map(attribute="snapshot_at") | max).date() | day }}.
+
+{% for item_type, rows in top_items_tables.items() %}
+### Top {{ item_type }}
+
+| # | {{ time_ranges.values() | join(" | ") }} |
+|---:|{% for _ in time_ranges %}:---|{% endfor %}
+
+{% for row in rows %}
+| {{ loop.index }} |{% for time_range in time_ranges %} {% set item = row[time_range] %}{% if item %}[{{ item.item_name | md }}](https://open.spotify.com/{{ item_type[:-1] }}/{{ item.item_id }}){% if item.artist_name %} · {{ item.artist_name | md }}{% endif %}{% endif %} |{% endfor %}
+
+{% endfor %}
+
+{% endfor %}
+{% endif %}
+{% if "library" in charts %}
+## The library
+
+{{ chart("library") }}
+| Year added | Tracks | Median release year |
+|:---|---:|---:|
+{% for row in library %}
+| {{ row.year }} | {{ row.tracks | thousands }} | {{ row.median_release_year if row.median_release_year is not none else "–" }} |
+{% endfor %}
+
+{% endif %}
+{% if long_term %}
+## Then and now
+
+The first version of this project printed the twenty most played artists of 2013–2022. {{ long_term | selectattr("rank_in_period", "number") | selectattr("rank_in_period", "le", 20) | list | length }} of them are in the top 20 of this period as well, and {{ long_term | selectattr("plays_in_period", "eq", 0) | list | length }} were not {{ seen }} at all.
+
+| 2013–22 rank | Artist | Plays 2013–22 | Plays in this period | Rank in this period |
+|---:|:---|---:|---:|---:|
+{% for row in long_term %}
+| {{ row.rank }} | {{ row.artist_name | md }} | {{ row.plays_2013_2022 | thousands }} | {{ row.plays_in_period | thousands }} | {% if row.rank_in_period is none %}–{% elif row.rank_in_period > 100 %}100+{% else %}{{ row.rank_in_period }}{% endif %} |
+{% endfor %}
+
+{% endif %}
+## How far to trust these numbers
+
+{% if has_api and has_export %}
+- **Sources.** {{ overview.export_plays | count("play") }} come from the privacy export and {{ overview.api_plays | thousands }} from the API. Inside the period the export spans, the export is the only source.
+{% elif has_export %}
+- **Source.** Every play comes from the privacy export, which is the complete record.
+{% else %}
+- **Source.** Every play comes from the API's "recently played" endpoint.
+{% endif %}
+{% if overview.estimated_share %}
+- **Listening time is {{ "an estimate" if overview.estimated_share > 0.99 else "partly an estimate" }}.** The API reports when a play ended, not how long it lasted. For those plays the time listened is the length of the track, capped by the time that passed since the previous play ended: an upper bound for each play. {{ overview.estimated_share | share }} of the listening time above is estimated this way.
+{% endif %}
+{% if gaps %}
+- **The history has holes.** The API only remembers the last 50 plays. The pipeline can vouch for {{ coverage.observed_share | share }} of the period{% if coverage.saturated_fetches %}, and {{ coverage.saturated_fetches }} of its {{ coverage.fetches | count("fetch", "fetches") }} came back full, so earlier plays may have been lost{% endif %}.
+{% endif %}
+{% if legacy_audit.legacy_rows %}
+- **Reconciliation with the 2022 database.** {% if legacy_audit.legacy_rows_recovered == legacy_audit.legacy_rows %}All {{ legacy_audit.legacy_rows | thousands }} of its rows were recovered{% else %}{{ legacy_audit.legacy_rows_recovered | thousands }} of its {{ legacy_audit.legacy_rows | count("row") }} were recovered{% endif %}. On top of that, {{ legacy_audit.fetched_but_never_stored | count("play") }} had been fetched by the old loader but never stored, and {{ legacy_audit.fetched_before_the_table_existed }} had been fetched before its table existed. {{ legacy_audit.rows_with_wrong_artist | count("row") }} named the album's artist instead of the track's{% if legacy_audit.wrong_artist_rows_named_various_artists %}, {{ legacy_audit.wrong_artist_rows_named_various_artists }} of them as "Various Artists"{% endif %}.
+{% endif %}
+- **Timezone.** Hours and weekdays are computed in {{ period.timezone }} for the whole period.
+
+| Data-quality check | Result |
+|:---|:---|
+{% for check in checks %}
+| {{ check.name | replace("_", " ") }} | {{ "pass" if check.passed else "**FAIL** (%d rows)" | format(check.violations) }} |
+{% endfor %}
+
+---
+
+Track, artist and album data come from Spotify; every title links back to it.
