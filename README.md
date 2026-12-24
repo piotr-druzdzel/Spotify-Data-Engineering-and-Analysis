@@ -96,7 +96,7 @@ The old pipeline overwrote `data.json` with the latest API response on every run
 | A status code that was printed and then ignored | An expired token overwrote the last good `data.json` with an error message, twice | Every kind of failure has one explicit answer |
 | Two access tokens committed in a code comment | Still in the public history. They expired within the hour, but "removed in a later commit" is not removed. | A secret scanner in pre-commit, with a rule that is tested against that very leak |
 | A SQLite file committed after every run | 55 of 106 commits change nothing but data, much of it as binary diffs | Raw data stays local; one small static seed is versioned |
-| No lockfile, no tests | Three years later nothing installed, and the DAG imported modules Airflow has since removed | A lockfile, more than 370 tests, CI on three Python versions, monthly dependency updates |
+| No lockfile, no tests | Three years later nothing installed, and the DAG imported modules Airflow has since removed | A lockfile, more than 370 tests, CI on three Python versions |
 
 ## Limits worth knowing
 
