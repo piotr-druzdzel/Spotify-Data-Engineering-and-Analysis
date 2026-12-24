@@ -137,3 +137,7 @@ A few of the tests are worth a look for what they protect:
 - [tests/test_warehouse.py](tests/test_warehouse.py) tests the SQL models through their behaviour, including the two bugs of 2022 as regression tests.
 - [tests/test_checks.py](tests/test_checks.py) proves that every data-quality check can fail.
 - [tests/test_seed.py](tests/test_seed.py) rebuilds the real data, pins its numbers and fails when the committed report is out of date.
+
+## License
+
+The code is available under the MIT licence, see [`LICENSE`](LICENSE). The licence does not cover [`data/seed/`](data/seed): it is my own listening history, and the track and artist data in it come from Spotify.

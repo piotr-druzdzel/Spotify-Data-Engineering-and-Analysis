@@ -3,6 +3,8 @@ name = "playlog"
 version = "2.0.0"
 description = "A small, reproducible pipeline that turns a personal listening history into a local analytics warehouse and a report."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Piotr Drużdżel" }]
 requires-python = ">=3.12"
 dependencies = [
