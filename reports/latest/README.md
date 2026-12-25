@@ -90,7 +90,7 @@ The longest of them started on 9 Jan 2023 at 10:53: 5 h 59 min of music in 87 pl
 
 ## Then and now
 
-The first version of this project printed the twenty most played artists of 2013–2022. 6 of them are in the top 20 of this period as well, and 5 were not seen at all.
+Of the twenty most played artists of 2013–2022, 6 are in the top 20 of this period as well, and 5 were not seen at all.
 
 | 2013–22 rank | Artist | Plays 2013–22 | Plays in this period | Rank in this period |
 |---:|:---|---:|---:|---:|
@@ -120,7 +120,7 @@ The first version of this project printed the twenty most played artists of 2013
 - **Source.** Every play comes from the API's "recently played" endpoint.
 - **Listening time is an estimate.** The API reports when a play ended, not how long it lasted. For those plays the time listened is the length of the track, capped by the time that passed since the previous play ended: an upper bound for each play. 100% of the listening time above is estimated this way.
 - **The history has holes.** The API only remembers the last 50 plays. The pipeline can vouch for 34% of the period, and 39 of its 69 fetches came back full, so earlier plays may have been lost.
-- **Reconciliation with the 2022 database.** All 2,007 of its rows were recovered. On top of that, 109 plays had been fetched by the old loader but never stored, and 78 had been fetched before its table existed. 62 rows named the album's artist instead of the track's, 44 of them as "Various Artists".
+- **The earlier database.** All 2,007 rows of the SQLite table kept in 2022–23 are in the warehouse, which also holds 187 plays from the same responses that the table does not.
 - **Timezone.** Hours and weekdays are computed in Europe/Warsaw for the whole period.
 
 | Data-quality check | Result |

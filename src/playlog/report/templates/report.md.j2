@@ -166,7 +166,7 @@ Spotify computes these rankings itself and gives no play counts. Latest snapshot
 {% if long_term %}
 ## Then and now
 
-The first version of this project printed the twenty most played artists of 2013–2022. {{ long_term | selectattr("rank_in_period", "number") | selectattr("rank_in_period", "le", 20) | list | length }} of them are in the top 20 of this period as well, and {{ long_term | selectattr("plays_in_period", "eq", 0) | list | length }} were not {{ seen }} at all.
+Of the twenty most played artists of 2013–2022, {{ long_term | selectattr("rank_in_period", "number") | selectattr("rank_in_period", "le", 20) | list | length }} are in the top 20 of this period as well, and {{ long_term | selectattr("plays_in_period", "eq", 0) | list | length }} were not {{ seen }} at all.
 
 | 2013–22 rank | Artist | Plays 2013–22 | Plays in this period | Rank in this period |
 |---:|:---|---:|---:|---:|
@@ -191,7 +191,7 @@ The first version of this project printed the twenty most played artists of 2013
 - **The history has holes.** The API only remembers the last 50 plays. The pipeline can vouch for {{ coverage.observed_share | share }} of the period{% if coverage.saturated_fetches %}, and {{ coverage.saturated_fetches }} of its {{ coverage.fetches | count("fetch", "fetches") }} came back full, so earlier plays may have been lost{% endif %}.
 {% endif %}
 {% if legacy_audit.legacy_rows %}
-- **Reconciliation with the 2022 database.** {% if legacy_audit.legacy_rows_recovered == legacy_audit.legacy_rows %}All {{ legacy_audit.legacy_rows | thousands }} of its rows were recovered{% else %}{{ legacy_audit.legacy_rows_recovered | thousands }} of its {{ legacy_audit.legacy_rows | count("row") }} were recovered{% endif %}. On top of that, {{ legacy_audit.fetched_but_never_stored | count("play") }} had been fetched by the old loader but never stored, and {{ legacy_audit.fetched_before_the_table_existed }} had been fetched before its table existed. {{ legacy_audit.rows_with_wrong_artist | count("row") }} named the album's artist instead of the track's{% if legacy_audit.wrong_artist_rows_named_various_artists %}, {{ legacy_audit.wrong_artist_rows_named_various_artists }} of them as "Various Artists"{% endif %}.
+- **The earlier database.** {% if legacy_audit.legacy_rows_recovered == legacy_audit.legacy_rows %}All {{ legacy_audit.legacy_rows | count("row") }}{% else %}{{ legacy_audit.legacy_rows_recovered | thousands }} of the {{ legacy_audit.legacy_rows | count("row") }}{% endif %} of the SQLite table kept in 2022–23 are in the warehouse, which also holds {{ (legacy_audit.missing_from_the_table + legacy_audit.fetched_before_the_table_existed) | count("play") }} from the same responses that the table does not.
 {% endif %}
 - **Timezone.** Hours and weekdays are computed in {{ period.timezone }} for the whole period.
 

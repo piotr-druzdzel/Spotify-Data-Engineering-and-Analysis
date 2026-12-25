@@ -728,7 +728,7 @@ def test_optional_sections_stay_away_when_there_is_nothing_to_show(
         "## Then and now",
     ):
         assert heading not in report
-    assert "Reconciliation with the 2022 database" not in report
+    assert "The earlier database" not in report
 
 
 # --- small things ---------------------------------------------------------------------------------------

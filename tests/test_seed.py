@@ -65,7 +65,7 @@ def test_the_seed_passes_every_data_quality_check(seeded: Settings) -> None:
     assert failed == []
 
 
-def test_the_rebuilt_data_accounts_for_every_row_of_the_2022_database(seeded: Settings) -> None:
+def test_the_warehouse_accounts_for_every_row_of_the_earlier_database(seeded: Settings) -> None:
     connection = warehouse.connect(seeded.warehouse_path, read_only=True)
     queries = dict(warehouse.sql_files("report"))
 
@@ -75,11 +75,10 @@ def test_the_rebuilt_data_accounts_for_every_row_of_the_2022_database(seeded: Se
     assert audit == {
         "legacy_rows": 2007,
         "legacy_rows_recovered": 2007,
-        # Fetched by the old loader, then thrown away together with the batch they arrived in.
-        "fetched_but_never_stored": 109,
+        "missing_from_the_table": 109,
         "fetched_before_the_table_existed": 78,
-        "rows_with_wrong_artist": 62,
-        "wrong_artist_rows_named_various_artists": 44,
+        "rows_with_album_artist": 62,
+        "album_artist_rows_named_various_artists": 44,
     }
 
 
@@ -190,10 +189,10 @@ def test_the_seed_is_exactly_what_the_recovery_script_extracts_from_git_history(
 
 
 def test_the_reconciliation_ignores_data_that_arrived_later(tmp_path: Path) -> None:
-    """Your own plays, and newer metadata of a track the old pipeline knew, change nothing.
+    """Your own plays, and newer metadata of a track in the seed, change nothing.
 
     The newer metadata credits the track to an artist with another name, as happens when a
-    band renames itself. The audit must keep measuring the old loader against what the
+    band renames itself. The reconciliation must keep comparing the table with what the
     response of the time said.
     """
     shutil.copytree(SEED, tmp_path / "data" / "seed")
@@ -215,4 +214,4 @@ def test_the_reconciliation_ignores_data_that_arrived_later(tmp_path: Path) -> N
     (audit,) = rows(connection, dict(warehouse.sql_files("report"))["legacy_audit"])
     connection.close()
 
-    assert (audit["fetched_but_never_stored"], audit["rows_with_wrong_artist"]) == (109, 62)
+    assert (audit["missing_from_the_table"], audit["rows_with_album_artist"]) == (109, 62)

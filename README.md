@@ -2,7 +2,7 @@
 
 A small data pipeline for one person's listening history: it lands raw data from Spotify, rebuilds a local DuckDB warehouse from it, checks the result and writes a report.
 
-I first built this in December 2022 as an exercise: a script, a SQLite file and an Airflow DAG. Four years later I rebuilt it from the ground up. The first version turned out to have lost data without saying so, and it could never have run unattended. Both stories are below, because the reasons are more instructive than the fix.
+It runs unattended: an hourly ingest with a login that renews itself, a warehouse rebuilt from untouched raw files on every run, 13 data-quality checks, and a report in Markdown and SVG that says what it could not see. The repository ships my listening history of winter 2022–23 as a seed, so it runs without an account.
 
 ![Heatmap of minutes of music per observed hour, by weekday and hour. Saturdays and Sunday mornings are drawn hollow: they were hardly ever observed.](reports/latest/img/listening-clock.svg)
 
@@ -10,13 +10,13 @@ I first built this in December 2022 as an exercise: a script, a SQLite file and 
 
 ## What the data says
 
-Winter 2022–23, 110 days, from the [full report](reports/latest/README.md). The pipeline of the time saw about a third of that period, so every count is a lower bound.
+Winter 2022–23, 110 days, from the [full report](reports/latest/README.md). The collection that winter observed about a third of the period, so every count is a lower bound.
 
 - **At least 2,194 plays of 1,673 tracks by 938 artists**, about 145 hours of music.
 - **Wide rather than deep.** The ten artists I listened to longest account for only 13% of the listening time, and two plays in three started from a playlist. At the top are Scorpions, Leonard Cohen and Ludovico Einaudi, with a little over two hours each.
 - **Old and new in equal measure.** Half of the plays come from albums released in 2009 or later, and 27% from before 1990.
 - **Tastes move.** Of the twenty most played artists of 2013–2022, six are still in the top twenty here and five do not appear at all.
-- **What it cannot say is when I listen.** The pipeline observed 41% of the working week but only 15% of the weekends. The hollow cells in the first chart are hours nobody was watching, not quiet hours. A first draft of this analysis read them as "less music at weekends".
+- **What it cannot say is when I listen.** The pipeline observed 41% of the working week but only 15% of the weekends. The hollow cells in the first chart are hours nobody was watching, not quiet hours.
 
 The second chart shows where the gaps come from. Fourteen days stop at exactly 50 plays: that is the limit of the API, not a habit. The strip under the columns marks the days the pipeline actually observed.
 
@@ -26,7 +26,7 @@ The second chart shows where the gaps come from. Fourteen days stop at exactly 5
 flowchart LR
     api["Web API<br/>recent plays, top items, library"] -->|playlog ingest| raw
     export["Privacy export<br/>complete streaming history"] -->|playlog import-export| raw
-    history["git history<br/>of the 2022 version"] -->|recovery script| seed
+    history["2022–23 responses<br/>kept in git history"] -->|recovery script| seed
     seed[("data/seed<br/>committed")] --> warehouse
     raw[("data/raw<br/>local only")] --> warehouse
     warehouse[("DuckDB warehouse<br/>rebuilt on every run")] --> checks{"13 data-quality<br/>checks"}
@@ -35,7 +35,7 @@ flowchart LR
 
 Four decisions shape everything else:
 
-1. **Raw data is stored untouched and never updated.** Every API response becomes one file. Nothing is parsed on the way in, so a bug in a transformation can be fixed and replayed, and a field nobody needed in 2022 is still there in 2026.
+1. **Raw data is stored untouched and never updated.** Every API response becomes one file. Nothing is parsed on the way in, so a bug in a transformation can be fixed and replayed, and a field nobody needs today is still there when it is needed.
 2. **The warehouse is a build artifact.** `playlog build` recreates it from the raw files in well under a second. There is no incremental state to drift, and deleting the database loses nothing.
 3. **Idempotency comes from the data model, not from the loader.** Consecutive fetches overlap, so the same play arrives several times. Staging deduplicates on the natural key (when the play ended, which track). The loader does not try to be clever.
 4. **The pipeline keeps track of what it could not see.** Each fetch vouches for a stretch of time. The report states how much of the period was observed, marks the hours that were not, and words its findings accordingly.
@@ -82,21 +82,21 @@ uv run playlog run
 
 To keep collecting, run `playlog ingest` every hour, from cron (`7 * * * * cd /path/to/repo && uv run playlog ingest`) or with the Airflow DAGs in [orchestration/airflow](orchestration/airflow/dags/playlog_dags.py).
 
-## What rebuilding it found in the 2022 version
+## Built to run unattended
 
-The old pipeline overwrote `data.json` with the latest API response on every run and committed it. The git history therefore still holds 72 versions of that file: 69 real responses, two error messages and one commit that only changed the file's mode. [A script](scripts/recover_from_git_history.py) replays the responses through the new pipeline, and a reconciliation query compares the result with the old SQLite table.
+| Choice | Why |
+|:---|:---|
+| OAuth with PKCE; the token renews itself | An access token pasted by hand lasts an hour. With PKCE no client secret exists that could leak. |
+| Land every response, deduplicate in SQL | Consecutive fetches overlap. A batch that holds one known play is stored like any other, and nothing is lost. |
+| The first artist credited on the track | The album's artist would turn every compilation into the artist "Various Artists". |
+| A cursor read from the data, hourly runs | The API returns 50 plays at most. The report shows the hours nobody observed. |
+| Checks for invariants that always hold, such as "no play is in the future" | A check tied to the clock fails for a late run or around midnight. |
+| One explicit answer for every kind of failure | An expired token or a server error never overwrites good data. |
+| A secret scanner in pre-commit, with a tested rule for Spotify tokens | Its default rules do not recognise them. |
+| Raw data stays local; one small static seed is versioned | The repository stays small, and new personal data cannot land in a commit by accident. |
+| A lockfile, more than 370 tests, CI on three Python versions | It installs and runs the same way years later. |
 
-| 2022 | What it caused | Now |
-|:---|:---|:---|
-| A one-hour access token pasted into `.env` by hand | The pipeline could not run unattended. The Airflow DAG was decoration. | OAuth with PKCE; the token renews itself |
-| `to_sql(if_exists="append")` inside a bare `except:` | One already-known play made the database reject the whole batch, and the `except` reported it as "data already exists". **109 plays were fetched and never stored.** | Land everything, deduplicate in SQL |
-| Artist taken from the album | A compilation became the artist "Various Artists", which tied for the most played "artist" in the database. 62 rows carry the wrong name. | First artist credited on the track |
-| "Everything from the last 24 hours", once a day | The API returns 50 plays at most. 39 of the 69 responses came back full; whatever was older is gone. | A cursor read from the data, hourly runs, and a report that shows the gaps |
-| A check that every play is "from today or yesterday", comparing local time with UTC | Fails for a late run or around midnight | Checks for invariants that always hold, such as "no play is in the future" |
-| A status code that was printed and then ignored | An expired token overwrote the last good `data.json` with an error message, twice | Every kind of failure has one explicit answer |
-| Two access tokens committed in a code comment | Still in the public history. They expired within the hour, but "removed in a later commit" is not removed. | A secret scanner in pre-commit, with a rule that is tested against that very leak |
-| A SQLite file committed after every run | 55 of 106 commits change nothing but data, much of it as binary diffs | Raw data stays local; one small static seed is versioned |
-| No lockfile, no tests | Three years later nothing installed, and the DAG imported modules Airflow has since removed | A lockfile, more than 370 tests, CI on three Python versions |
+The seed comes from the repository's own history. From December 2022 to March 2023 each API response was committed as `data.json`; [a script](scripts/recover_from_git_history.py) replays those 69 responses through the pipeline, and a reconciliation query checks the result against the SQLite table kept at the time.
 
 ## Limits worth knowing
 
@@ -134,7 +134,7 @@ tests/              unit tests on invented data, end-to-end tests on the seed
 
 A few of the tests are worth a look for what they protect:
 
-- [tests/test_warehouse.py](tests/test_warehouse.py) tests the SQL models through their behaviour, including the two bugs of 2022 as regression tests.
+- [tests/test_warehouse.py](tests/test_warehouse.py) tests the SQL models through their behaviour, including regression tests for overlapping batches and for compilation albums.
 - [tests/test_checks.py](tests/test_checks.py) proves that every data-quality check can fail.
 - [tests/test_seed.py](tests/test_seed.py) rebuilds the real data, pins its numbers and fails when the committed report is out of date.
 

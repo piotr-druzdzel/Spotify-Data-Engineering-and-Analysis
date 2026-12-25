@@ -1,4 +1,4 @@
--- The top artists of 2013-2022 (from the old notebook's output) next to how often they were
+-- The top artists of 2013-2022 (from a notebook of that time) next to how often they were
 -- played in the period of this report.
 with scope_artists as (
     select lower(artist_name) as artist_key, count(*) as plays

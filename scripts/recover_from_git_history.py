@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """Rebuild ``data/seed`` from this repository's own git history.
 
-The first version of this project (December 2022 - March 2023) overwrote ``data.json`` with the
-latest API response on every run and committed it, next to a SQLite file that kept only four
-columns per play. Each commit therefore still holds one complete, untouched API response. This
-script walks those commits and writes every response into the same landing format the live
-ingest uses, so the old data flows through exactly the same code path as new data.
+From December 2022 to March 2023 the collector of this project wrote the latest API response
+to ``data.json`` on every run and committed it, next to a SQLite file with four columns per
+play. Each of those commits holds one complete, untouched API response. This script walks the
+commits and writes every response into the same landing format the live ingest uses, so that
+data flows through exactly the same code path as new data.
 
-It also extracts two things that are only needed to audit the old pipeline:
+It also extracts two more things kept in that history:
 
-* the final contents of the old SQLite table, to reconcile it against the rebuilt warehouse;
-* the top-20 lists printed by the old notebook (2013-2022), whose source file was never committed.
+* the final contents of the SQLite table, to reconcile it with the warehouse;
+* the top-20 lists of 2013-2022, printed by a notebook of that time whose source file was never
+  committed.
 
-Three details of the old history matter for getting this right:
+Three details of that history matter for getting this right:
 
 * A commit only counts if it changed the *content* of ``data.json``. One of them changed the
   file's mode and nothing else; landing it again would vouch for a day nobody looked at.
 * The moment a response was fetched is not the moment it was committed (one commit came six
-  hours later). The old script always asked for "everything after now minus 24 hours", so the
+  hours later). The collector always asked for "everything after now minus 24 hours", so the
   fetch time is the request's own ``after`` plus 24 hours.
 * An empty page is kept. It is evidence too: nothing was played in those 24 hours.
 
@@ -48,10 +49,10 @@ from playlog.landing import write_response
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SEED_DIR = REPO_ROOT / "data" / "seed"
 
-# The last commit of the 2022-23 version of the project.
+# The last commit of the 2022-23 collection.
 LEGACY_HEAD = "0ce46a000319af9b3eb9ced65886b3eaf702e88e"
 
-# How far back the old script looked on every run.
+# How far back the collector looked on every run.
 LEGACY_LOOKBACK = timedelta(hours=24)
 
 # `name<2+ spaces>count`, as printed by pandas for `Series.value_counts()`.
@@ -78,7 +79,7 @@ def require_history() -> None:
 
 
 def fetch_time(params: dict[str, int], committed_at: datetime) -> datetime:
-    """When the response was fetched: its own ``after`` plus the look-back of the old script.
+    """When the response was fetched: its own ``after`` plus the collector's look-back.
 
     The commit time is only an upper limit. Should the arithmetic ever point past it, the
     commit time is the better guess.
@@ -111,7 +112,7 @@ def recover_api_responses() -> tuple[int, int, int]:
         previous_blob = blob
         payload = json.loads(git("cat-file", "blob", blob))
         if not isinstance(payload.get("items"), list):
-            # The "access token expired" error that the old script saved over the previous
+            # The "access token expired" error that the collector saved over the previous
             # good response.
             errors += 1
             continue
@@ -136,7 +137,7 @@ def recover_api_responses() -> tuple[int, int, int]:
 
 
 def recover_legacy_table() -> int:
-    """Dump the old SQLite table to CSV: text diffs well in git, a binary database does not."""
+    """Dump the SQLite table to CSV: text diffs well in git, a binary database does not."""
     target = SEED_DIR / "legacy" / "my_played_tracks.csv"
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -158,7 +159,7 @@ def recover_legacy_table() -> int:
 
 
 def recover_notebook_top_lists() -> dict[str, int]:
-    """Parse the two `value_counts().head(20)` outputs that the old notebook left behind."""
+    """Parse the two `value_counts().head(20)` outputs that a notebook of that time left behind."""
     notebook = json.loads(git("show", f"{LEGACY_HEAD}:historicData.ipynb"))
     wanted = {
         "master_metadata_track_name": "top_tracks_2013_2022.csv",

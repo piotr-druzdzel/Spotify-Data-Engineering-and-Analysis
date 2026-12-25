@@ -82,7 +82,7 @@ def test_a_failed_build_keeps_the_previous_warehouse(
 def test_overlapping_responses_lose_nothing_and_duplicate_nothing(
     settings: Settings, built: Build
 ) -> None:
-    """The bug of the 2022 loader: one known play in a batch made it drop the whole batch."""
+    """One play the warehouse already knows must not make it drop the rest of the batch."""
     first, second, third = (
         play("2026-01-05 10:00", track("t1")),
         play("2026-01-05 10:03", track("t2")),
@@ -142,7 +142,7 @@ def test_the_context_a_play_was_started_from_is_kept(settings: Settings, built: 
 def test_the_artist_is_the_artist_of_the_track_not_of_the_album(
     settings: Settings, built: Build
 ) -> None:
-    """In 2022 a compilation made 'Various Artists' the most played artist."""
+    """A compilation must not turn 'Various Artists' into an artist."""
     compilation = track(
         "t1", artists=("Maanam",), album_artist="Various Artists", album_type="compilation"
     )
@@ -601,7 +601,7 @@ def test_fullness_is_judged_by_the_limit_the_response_itself_reports(
     )
 
     # With a limit below 50 the API returns the OLDEST plays after the cursor, so a full page
-    # vouches for nothing after its newest item either. Seen in the 2022 data.
+    # vouches for nothing after its newest item either. Seen in the seed data.
     assert window == {
         "is_saturated": True,
         "observed_from": at("2026-01-05 09:59"),

@@ -1,8 +1,8 @@
 -- One row per track: the most recent metadata we know.
 --
--- `artist_name` is the first artist credited on the TRACK. The 2022 version of this project used
--- the first artist of the ALBUM, which turned every compilation into the artist "Various
--- Artists" and put it at the top of the old database, level with the most played real artist.
+-- `artist_name` is the first artist credited on the TRACK. The first artist of the ALBUM would
+-- turn every compilation into the artist "Various Artists", which then ranks level with the most
+-- played real artist.
 --
 -- Tracks that only appear in the privacy export have a name, an artist and an album, but no
 -- catalog metadata (duration, release date) until `playlog enrich` fetches it.

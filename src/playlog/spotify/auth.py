@@ -1,10 +1,9 @@
 """Logging in: OAuth 2.0 Authorization Code with PKCE, and keeping the token fresh.
 
-The 2022 version of this project read a one-hour access token from ``.env``, pasted there by
-hand from Spotify's web console. Nothing could renew it, so the pipeline could never run
-unattended, whatever the scheduler around it promised.
+An access token pasted by hand from Spotify's web console lasts an hour and nothing can renew
+it, so a pipeline built on one cannot run unattended, whatever the scheduler around it does.
 
-This module does what was missing:
+This module therefore:
 
 * ``login`` sends the user to Spotify once, receives the answer on a local loopback address and
   exchanges it for an access token and a refresh token. PKCE proves that the process which

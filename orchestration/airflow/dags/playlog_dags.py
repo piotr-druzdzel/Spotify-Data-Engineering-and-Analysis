@@ -6,11 +6,11 @@ Two DAGs, because the two jobs run on different clocks:
   has to come round before 50 new ones have piled up.
 * ``playlog_report`` runs once a day and rebuilds everything downstream of the raw files.
 
-What differs from the DAG this project had in 2022, and why:
+Design choices, and why:
 
 * ``catchup=False``. The API has no time travel: a run "for last Tuesday" would fetch today's
-  plays. The old DAG had a start date in the past and no catchup setting, so switching it on
-  would have queued one run for every day since, each fetching the same thing.
+  plays. With a start date in the past and catchup on, switching the DAG on would queue one
+  run for every day since, each fetching the same thing.
 * No task looks at the run's logical date. The ingest is driven by a cursor it reads from the
   data already on disk, which is what makes a retry or a manual re-run harmless.
 * The file contains no logic and imports nothing heavy at the top (the scheduler parses it

@@ -1,6 +1,4 @@
-# The default rules do not know what a Spotify token looks like: run over this repository's
-# history they report nothing, although two access tokens were committed in December 2022.
-# The rule below is verified against exactly those commits.
+# The default rules do not know what a Spotify token looks like. The rule below adds one.
 [extend]
 useDefault = true
 

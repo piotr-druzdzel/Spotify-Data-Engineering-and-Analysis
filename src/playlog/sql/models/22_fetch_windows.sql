@@ -5,7 +5,7 @@
 -- that nothing was played. A full response proves nothing about the time before its oldest
 -- item: older plays may have fallen out of the window before we asked.
 --
--- One more case, found in the 2022 data: with a limit below 50 the API hands out the OLDEST
+-- One more case, seen in the seed data: with a limit below 50 the API hands out the OLDEST
 -- plays after the cursor, not the newest. A full response then says nothing about the time
 -- after its newest item either.
 create or replace table fetch_windows as

@@ -1,8 +1,7 @@
 """A thin client for the Spotify Web API: one method, with the failure handling built in.
 
-Every request has a timeout. The 2022 version called ``requests.get`` without one, which waits
-forever if the server never answers, and then carried on after any error status as if the
-response were data. Here each kind of failure has one explicit answer:
+Every request has a timeout: without one, a request waits forever if the server never answers.
+An error status is never treated as data. Each kind of failure has one explicit answer:
 
 ===================  ==========================================================================
 401                  the access token was rejected: renew it once and try again

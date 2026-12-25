@@ -101,7 +101,7 @@ def test_a_zip_straight_from_spotify_works_without_unpacking(
     ]
 
 
-def test_the_2022_file_names_and_number_formats_are_still_understood(
+def test_older_export_file_names_and_number_formats_are_still_understood(
     settings: Settings, tmp_path: Path
 ) -> None:
     source = write_export(
